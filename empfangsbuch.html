@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Empfangsbuch">
+<meta name="theme-color" content="#4338ca">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Empfangsbuch</title>
+<style>
+  :root{
+    --bg:#eef0f6; --card:#ffffff; --ink:#1c2340; --muted:#697086; --line:#e6e8f0;
+    --accent:#4f46e5; --accent-deep:#4338ca; --accent-soft:#eef2ff; --accent-ink:#ffffff;
+    --danger:#dc2626;
+    --amber-bg:#fef3c7; --amber-ink:#92400e; --amber:#f59e0b;
+    --green-bg:#dcfce7; --green-ink:#166534; --green:#22c55e;
+    --blue-bg:#dbeafe; --blue-ink:#1e40af; --blue:#3b82f6;
+    --gray-bg:#e5e7eb; --gray-ink:#4b5563; --gray:#9ca3af;
+    --shadow:0 1px 2px rgba(28,35,64,.05),0 4px 14px rgba(28,35,64,.06);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+  body{padding-bottom:40px;}
+  header{background:linear-gradient(135deg,#4338ca 0%,#6d28d9 100%); padding:16px 20px 14px;
+    padding-top:calc(16px + env(safe-area-inset-top));
+    position:sticky; top:0; z-index:20; box-shadow:0 2px 14px rgba(28,35,64,.22);}
+  .head-row{display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;}
+  h1{font-size:21px; color:#fff; letter-spacing:.2px;}
+  .sub{color:rgba(255,255,255,.72); font-size:13px;}
+  nav{display:flex; gap:8px; margin-top:12px;}
+  nav button{appearance:none; border:none; background:rgba(255,255,255,.14); font-size:15px;
+    padding:9px 18px; border-radius:999px; color:rgba(255,255,255,.88); cursor:pointer;
+    font-weight:500; font-family:inherit;}
+  nav button.active{background:#fff; color:var(--accent-deep); font-weight:700;}
+  #backupBanner{display:none; background:var(--amber-bg); color:var(--amber-ink);
+    padding:10px 20px; font-size:14px; align-items:center; gap:12px; flex-wrap:wrap;}
+  #backupBanner button{margin-left:auto;}
+  main{max-width:980px; margin:0 auto; padding:22px 16px;}
+  section.view{display:none;}
+  section.view.active{display:block;}
+  .card{background:var(--card); border-radius:16px; box-shadow:var(--shadow);
+    padding:18px; margin-bottom:20px;}
+  .card h2{font-size:16px; margin-bottom:12px;}
+  form .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px;}
+  label{display:block; font-size:13px; color:var(--muted); margin-bottom:4px;}
+  input,textarea,select{width:100%; font-size:16px; padding:10px 12px; border:1px solid var(--line);
+    border-radius:10px; background:#f8f9fc; color:var(--ink); font-family:inherit;}
+  input:focus,textarea:focus{outline:3px solid #c7d2fe; outline-offset:0;
+    border-color:var(--accent); background:#fff;}
+  .form-actions{display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; align-items:center;}
+  button.btn{appearance:none; font-size:16px; padding:11px 18px; border-radius:10px; cursor:pointer;
+    border:1px solid var(--line); background:#fff; color:var(--ink); font-family:inherit;}
+  button,.chips button,nav button{touch-action:manipulation;}
+  button.primary{background:linear-gradient(135deg,#4f46e5,#6d28d9); color:var(--accent-ink);
+    border:none; font-weight:600;}
+  button.small{font-size:13px; padding:7px 12px; border-radius:9px;}
+  button.dangerous{color:var(--danger); border-color:#fecaca;}
+  .toolbar{display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap; align-items:center;}
+  .toolbar input{background:#fff; box-shadow:var(--shadow); border:none;}
+  .toolbar input[type=search]{flex:1; min-width:160px;}
+  .toolbar input[type=month]{width:auto;}
+  .toolbar button.btn{border:none; box-shadow:var(--shadow);}
+  .chips{display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap;}
+  .chips button{font-size:13px; padding:7px 13px; border-radius:999px; border:none;
+    background:#fff; cursor:pointer; color:var(--muted); box-shadow:var(--shadow);
+    font-family:inherit; font-weight:500;}
+  .chips button.on{background:var(--accent); color:#fff; font-weight:600;}
+  .entry{background:var(--card); border-radius:14px; padding:12px 14px 12px 22px;
+    margin-bottom:10px; display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+    position:relative; cursor:pointer; box-shadow:var(--shadow);
+    transition:transform .12s ease, box-shadow .12s ease;}
+  .entry:hover{transform:translateY(-1px); box-shadow:0 3px 6px rgba(28,35,64,.08),0 8px 24px rgba(28,35,64,.10);}
+  .entry::before{content:''; position:absolute; left:9px; top:11px; bottom:11px; width:4px;
+    border-radius:99px; background:var(--gray);}
+  .entry.st-post::before{background:#6366f1;}
+  .entry.st-liegt::before{background:var(--amber);}
+  .entry.st-abgeholt::before{background:var(--green);}
+  .entry.st-verschickt::before{background:var(--blue);}
+  .entry.st-entsorgt::before{background:var(--gray);}
+  .entry .info{flex:1; min-width:170px;}
+  .entry .who{font-weight:600; font-size:15.5px;}
+  .entry .meta-line{color:var(--muted); font-size:13px; margin-top:2px;}
+  .entry .chev{color:#c3c8d8; font-size:22px; line-height:1; padding:0 2px;}
+  .note-ico{font-size:13px;}
+  svg.sig{width:110px; height:36px; border:1px solid var(--line); border-radius:8px; background:#fafbfe;}
+  .badge{display:inline-block; font-size:12px; font-weight:600; padding:4px 11px; border-radius:999px;}
+  .badge::before{content:''; display:inline-block; width:7px; height:7px; border-radius:99px;
+    margin-right:6px; vertical-align:1px; background:currentColor; opacity:.75;}
+  .badge.liegt{background:var(--amber-bg); color:var(--amber-ink);}
+  .badge.abgeholt{background:var(--green-bg); color:var(--green-ink);}
+  .badge.verschickt{background:var(--blue-bg); color:var(--blue-ink);}
+  .badge.entsorgt{background:var(--gray-bg); color:var(--gray-ink);}
+  .qty{display:inline-block; background:var(--accent-soft); color:var(--accent-deep); font-size:12px;
+    font-weight:700; padding:2px 8px; border-radius:999px; margin-left:6px;}
+  img.thumb{height:44px; width:44px; object-fit:cover; border-radius:10px; cursor:pointer;
+    border:1px solid var(--line);}
+  .empty{color:var(--muted); text-align:center; padding:28px; font-size:14px;
+    background:#fff; border:1.5px dashed var(--line); border-radius:14px;}
+  .kv{font-size:14px; line-height:1.7;}
+  .kv b{font-weight:600;}
+  /* Modals */
+  .overlay{display:none; position:fixed; inset:0; background:rgba(15,23,42,.5); z-index:50;
+    align-items:center; justify-content:center; padding:16px;}
+  .overlay.open{display:flex;}
+  .modal{background:var(--card); border-radius:20px; padding:22px; width:100%; max-width:560px;
+    box-shadow:0 20px 60px rgba(15,23,42,.3); max-height:90vh; overflow-y:auto;}
+  .modal h3{font-size:17px; margin-bottom:12px;}
+  /* Detail-Ansicht */
+  #detailModal{max-width:620px;}
+  .detail-head{display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;}
+  .detail-head h3{font-size:19px; margin:0;}
+  dl.detail-grid{display:grid; grid-template-columns:max-content 1fr; gap:8px 20px;
+    font-size:14.5px; margin-bottom:6px;}
+  dl.detail-grid dt{color:var(--muted);}
+  dl.detail-grid dd{font-weight:500; overflow-wrap:anywhere;}
+  .detail-label{font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase;
+    letter-spacing:.6px; margin:14px 0 6px;}
+  svg.sigbig{width:100%; height:120px; background:#f8f9fc; border:1px solid var(--line); border-radius:12px;}
+  .detail-photo img{max-width:100%; max-height:240px; border-radius:12px; cursor:pointer;
+    border:1px solid var(--line);}
+  /* Mobil */
+  @media (max-width:480px){
+    main{padding:14px 10px;}
+    .card{padding:14px; border-radius:14px;}
+    header{padding:12px 14px; padding-top:calc(12px + env(safe-area-inset-top));}
+    h1{font-size:19px;}
+    nav{flex-wrap:wrap; gap:6px; margin-top:10px;}
+    nav button{font-size:14px; padding:8px 14px;}
+    #backupBanner{padding:10px 14px; font-size:13px;}
+    .entry{padding:10px 10px 10px 18px; gap:8px;}
+    .entry .who{font-size:15px;}
+    svg.sig{width:84px; height:30px;}
+    button.btn{padding:10px 14px; font-size:15px;}
+    .toolbar{gap:8px;}
+    .modal{padding:16px; border-radius:16px;}
+    dl.detail-grid{grid-template-columns:1fr; gap:2px 0;}
+    dl.detail-grid dt{margin-top:9px;}
+  }
+  #sigCanvas{width:100%; height:220px; border:2px dashed var(--line); border-radius:12px;
+    touch-action:none; background:#fff; display:block;}
+  #lightbox img{max-width:92vw; max-height:88vh; border-radius:12px;}
+  /* Print */
+  #printArea{display:none;}
+  @media print{
+    body>*{display:none !important;}
+    body{background:#fff; padding:0;}
+    #printArea{display:block !important;}
+    #printArea h1{font-size:18px; margin-bottom:2px;}
+    #printArea .pmeta{font-size:11px; color:#555; margin-bottom:10px;}
+    #printArea table{width:100%; border-collapse:collapse; font-size:11px;}
+    #printArea th,#printArea td{border:1px solid #999; padding:4px 6px; text-align:left; vertical-align:top;}
+    #printArea svg{width:90px; height:30px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <h1>Empfangsbuch</h1>
+    <span class="sub">Post &amp; Pakete · Daten bleiben auf diesem Gerät</span>
+  </div>
+  <nav>
+    <button data-tab="post" class="active">Post-Abholung</button>
+    <button data-tab="pakete">Pakete</button>
+    <button data-tab="admin">Verwaltung</button>
+  </nav>
+</header>
+
+<div id="backupBanner">
+  <span>⚠️ Das letzte Backup ist über 7 Tage alt. Jetzt eine Sicherungskopie exportieren.</span>
+  <button class="btn small primary" id="bannerBackupBtn">Jetzt sichern</button>
+</div>
+
+<main>
+
+<!-- ===== POST ===== -->
+<section class="view active" id="view-post">
+  <div class="card">
+    <h2 id="postFormTitle">Neue Abholung erfassen</h2>
+    <form id="postForm">
+      <div class="grid">
+        <div><label>Firma *</label><input name="firma" list="dlFirmen" required autocomplete="off"></div>
+        <div><label>Name Abholer *</label><input name="name" required autocomplete="off"></div>
+        <div><label>Anzahl / Art *</label><input name="anzahl" placeholder="z. B. 2 Briefe, 1 Karte" required autocomplete="off"></div>
+        <div><label>Ausgegeben von (Kürzel)</label><input name="von" list="dlMitarbeiter" autocomplete="off"></div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="postSubmitBtn">Unterschreiben &amp; speichern</button>
+        <button type="button" class="btn" id="postCancelEdit" style="display:none">Bearbeiten abbrechen</button>
+      </div>
+    </form>
+  </div>
+  <div class="toolbar">
+    <input type="search" id="postSearch" placeholder="Suchen (Firma, Name, Datum …)">
+    <input type="month" id="postMonth" title="Monat filtern">
+    <button class="btn" id="postPrint">Drucken / PDF</button>
+  </div>
+  <div id="postList"></div>
+</section>
+
+<!-- ===== PAKETE ===== -->
+<section class="view" id="view-pakete">
+  <div class="card">
+    <h2 id="paketFormTitle">Neuer Paket-Eingang</h2>
+    <form id="paketForm">
+      <div class="grid">
+        <div><label>Kunde / Empfänger *</label><input name="empfaenger" list="dlEmpfaenger" required autocomplete="off"></div>
+        <div><label>Absender</label><input name="absender" autocomplete="off"></div>
+        <div><label>Anzahl</label><input name="anzahl" type="number" min="1" step="1" value="1"></div>
+        <div><label>Gewicht (kg)</label><input name="gewicht" type="number" min="0" step="0.01" placeholder="z. B. 0,5"></div>
+        <div><label>Notiz</label><input name="notiz" autocomplete="off"></div>
+        <div><label>Foto (Label)</label><input name="foto" type="file" accept="image/*"></div>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn primary" id="paketSubmitBtn">Eingang speichern</button>
+        <button type="button" class="btn" id="paketCancelEdit" style="display:none">Bearbeiten abbrechen</button>
+      </div>
+    </form>
+  </div>
+  <div class="chips" id="statusChips">
+    <button data-status="liegt" class="on">Liegt hier</button>
+    <button data-status="abgeholt">Abgeholt</button>
+    <button data-status="verschickt">Verschickt</button>
+    <button data-status="entsorgt">Entsorgt</button>
+    <button data-status="alle">Alle</button>
+  </div>
+  <div class="toolbar">
+    <input type="search" id="paketSearch" placeholder="Suchen (Empfänger, Absender, Datum …)">
+    <input type="month" id="paketMonth" title="Monat filtern">
+    <button class="btn" id="paketPrint">Drucken / PDF</button>
+  </div>
+  <div id="paketList"></div>
+</section>
+
+<!-- ===== VERWALTUNG ===== -->
+<section class="view" id="view-admin">
+  <div class="card">
+    <h2>Backup</h2>
+    <p class="kv" id="backupInfo"></p>
+    <div class="form-actions">
+      <button class="btn primary" id="exportBtn">Backup exportieren (JSON)</button>
+      <button class="btn" id="importBtn">Backup importieren</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+    </div>
+  </div>
+  <div class="card">
+    <h2>Stammdaten (eine pro Zeile)</h2>
+    <div class="grid" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px;">
+      <div><label>Firmen (Post)</label><textarea id="stFirmen" rows="6"></textarea></div>
+      <div><label>Empfänger (Pakete)</label><textarea id="stEmpfaenger" rows="6"></textarea></div>
+      <div><label>Mitarbeiter-Kürzel</label><textarea id="stMitarbeiter" rows="6"></textarea></div>
+    </div>
+    <div class="form-actions"><button class="btn primary" id="stSave">Stammdaten speichern</button></div>
+    <p class="kv" style="color:var(--muted); font-size:13px; margin-top:8px;">
+      Neue Namen aus Einträgen werden automatisch ergänzt.</p>
+  </div>
+  <div class="card">
+    <h2>Speicher &amp; Status</h2>
+    <p class="kv" id="storageInfo"></p>
+  </div>
+  <div class="card">
+    <h2>Zurücksetzen</h2>
+    <p class="kv" style="color:var(--muted); font-size:13px; margin-bottom:10px;">
+      Entfernt alle Einträge und Stammdaten von diesem Gerät — z. B. um eine Vorführ- oder Test-Kopie zu leeren. Bei Bedarf vorher ein Backup exportieren.</p>
+    <button class="btn dangerous" id="wipeBtn">Alle Daten löschen</button>
+  </div>
+</section>
+
+</main>
+
+<!-- Signatur-Modal -->
+<div class="overlay" id="sigOverlay">
+  <div class="modal">
+    <h3 id="sigTitle">Unterschrift</h3>
+    <div id="sigExtra" style="display:none; margin-bottom:12px;">
+      <div class="grid" style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <div><label>Name Abholer *</label><input id="sigName" autocomplete="off"></div>
+        <div><label>Ausgegeben von (Kürzel)</label><input id="sigVon" list="dlMitarbeiter" autocomplete="off"></div>
+      </div>
+    </div>
+    <canvas id="sigCanvas"></canvas>
+    <div class="form-actions">
+      <button class="btn" id="sigClear">Löschen</button>
+      <span style="flex:1"></span>
+      <button class="btn" id="sigCancel">Abbrechen</button>
+      <button class="btn primary" id="sigSave">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Detail-Ansicht -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal" id="detailModal">
+    <div id="detailBody"></div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="overlay" id="lightbox"><img alt="Foto"></div>
+
+<div id="printArea"></div>
+
+<datalist id="dlFirmen"></datalist>
+<datalist id="dlEmpfaenger"></datalist>
+<datalist id="dlMitarbeiter"></datalist>
+
+<script>
+'use strict';
+/* ============ Speicher-Schicht: IndexedDB, Fallback localStorage ============ */
+const LSKEY='empfangsbuch-data';
+const freshMeta=()=>({firmen:[],empfaenger:[],mitarbeiter:[],lastBackup:0});
+let entries=[], meta=freshMeta(), db=null, storageMode='idb';
+
+function idbOpen(){return new Promise((res,rej)=>{
+  const r=indexedDB.open('empfangsbuch',1);
+  r.onupgradeneeded=()=>{const d=r.result;
+    if(!d.objectStoreNames.contains('entries'))d.createObjectStore('entries',{keyPath:'id'});
+    if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta');};
+  r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); r.onblocked=()=>rej(new Error('blocked'));
+});}
+function idbReq(req){return new Promise((res,rej)=>{req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});}
+function idbAll(store){return idbReq(db.transaction(store).objectStore(store).getAll());}
+function idbPut(store,val,key){return idbReq(db.transaction(store,'readwrite').objectStore(store).put(val,key));}
+function idbDel(store,key){return idbReq(db.transaction(store,'readwrite').objectStore(store).delete(key));}
+function idbClear(store){return idbReq(db.transaction(store,'readwrite').objectStore(store).clear());}
+function idbGet(store,key){return idbReq(db.transaction(store).objectStore(store).get(key));}
+const timeout=ms=>new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms));
+
+async function initStorage(){
+  try{
+    db=await Promise.race([idbOpen(),timeout(2500)]);
+    entries=await idbAll('entries')||[];
+    meta={...freshMeta(),...((await idbGet('meta','meta'))||{})};
+  }catch(e){
+    storageMode='ls'; db=null;
+    try{const raw=localStorage.getItem(LSKEY);
+      if(raw){const d=JSON.parse(raw); entries=d.entries||[]; meta={...freshMeta(),...(d.meta||{})};}
+    }catch(_){}
+  }
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}catch(_){}
+}
+function lsSave(){try{localStorage.setItem(LSKEY,JSON.stringify({entries,meta}));}catch(e){
+  alert('Speichern fehlgeschlagen. Der Fallback-Speicher ist voll — bitte Backup exportieren und Fotos sparsam verwenden.');}}
+async function saveEntry(en){en.mod=Date.now();
+  const i=entries.findIndex(x=>x.id===en.id);
+  if(i>=0)entries[i]=en; else entries.push(en);
+  if(storageMode==='idb')await idbPut('entries',en); else lsSave();}
+async function removeEntry(id){entries=entries.filter(x=>x.id!==id);
+  if(storageMode==='idb')await idbDel('entries',id); else lsSave();}
+async function saveMeta(){if(storageMode==='idb')await idbPut('meta',meta,'meta'); else lsSave();}
+async function mergeAll(imported){
+  const rev=e=>e.mod||e.statusTs||e.ts||0;
+  let added=0,updated=0,same=0;
+  for(const en of imported){
+    const i=entries.findIndex(x=>x.id===en.id);
+    if(i<0){entries.push(en); added++;
+      if(storageMode==='idb')await idbPut('entries',en);}
+    else if(rev(en)>rev(entries[i])){entries[i]=en; updated++;
+      if(storageMode==='idb')await idbPut('entries',en);}
+    else same++;}
+  if(storageMode==='ls')lsSave();
+  return {added,updated,same};}
+
+/* ============ Helfer ============ */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fmtDate=ts=>new Date(ts).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
+const fmtDT=ts=>fmtDate(ts)+' '+new Date(ts).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const monthKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+function addToList(list,val){if(!val)return; const v=val.trim(); if(!v)return;
+  if(!list.some(x=>x.toLowerCase()===v.toLowerCase()))list.push(v),list.sort((a,b)=>a.localeCompare(b,'de'));}
+function sigSvg(sig,cls){if(!sig||!sig.paths||!sig.paths.length)return'';
+  const d=sig.paths.map(p=>'M'+p.map(pt=>pt[0]+' '+pt[1]).join('L')).join(' ');
+  return `<svg class="${cls||'sig'}" viewBox="0 0 ${sig.w} ${sig.h}" preserveAspectRatio="xMidYMid meet">`+
+    `<path d="${d}" fill="none" stroke="#1d3557" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;}
+function buildDatalists(){
+  $('#dlFirmen').innerHTML=meta.firmen.map(f=>`<option value="${esc(f)}">`).join('');
+  $('#dlEmpfaenger').innerHTML=meta.empfaenger.map(f=>`<option value="${esc(f)}">`).join('');
+  $('#dlMitarbeiter').innerHTML=meta.mitarbeiter.map(f=>`<option value="${esc(f)}">`).join('');}
+function compressImage(file){return new Promise((res,rej)=>{
+  const url=URL.createObjectURL(file); const img=new Image();
+  img.onload=()=>{const max=1200; let w=img.width,h=img.height;
+    if(w>max||h>max){const s=max/Math.max(w,h); w=Math.round(w*s); h=Math.round(h*s);}
+    const c=document.createElement('canvas'); c.width=w; c.height=h;
+    c.getContext('2d').drawImage(img,0,0,w,h);
+    URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg',0.6));};
+  img.onerror=()=>{URL.revokeObjectURL(url); rej(new Error('Bild nicht lesbar'));};
+  img.src=url;});}
+
+/* ============ Signatur-Pad ============ */
+const sigPad={paths:[],cur:null,ctx:null,onSave:null,needName:false};
+function sigOpen(opts){
+  sigPad.paths=[]; sigPad.cur=null; sigPad.onSave=opts.onSave; sigPad.needName=!!opts.needName;
+  $('#sigTitle').textContent=opts.title||'Unterschrift';
+  $('#sigExtra').style.display=opts.needName?'block':'none';
+  $('#sigName').value=''; $('#sigVon').value='';
+  $('#sigOverlay').classList.add('open');
+  const cv=$('#sigCanvas'); const dpr=window.devicePixelRatio||1;
+  const w=cv.clientWidth,h=cv.clientHeight;
+  cv.width=w*dpr; cv.height=h*dpr;
+  const ctx=cv.getContext('2d'); ctx.scale(dpr,dpr);
+  ctx.lineWidth=2.5; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.strokeStyle='#1d3557';
+  sigPad.ctx=ctx; sigPad.w=w; sigPad.h=h;
+  if(sigPad.needName)setTimeout(()=>$('#sigName').focus(),100);}
+function sigClose(){$('#sigOverlay').classList.remove('open');}
+(function(){
+  const cv=$('#sigCanvas');
+  const pos=e=>{const r=cv.getBoundingClientRect();
+    return [Math.round((e.clientX-r.left)*10)/10, Math.round((e.clientY-r.top)*10)/10];};
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();
+    try{cv.setPointerCapture(e.pointerId);}catch(_){}
+    sigPad.cur=[pos(e)];});
+  cv.addEventListener('pointermove',e=>{if(!sigPad.cur)return; e.preventDefault();
+    if(e.pointerType==='mouse'&&!(e.buttons&1)){up(); return;}
+    const p=pos(e); const last=sigPad.cur[sigPad.cur.length-1];
+    sigPad.cur.push(p);
+    sigPad.ctx.beginPath(); sigPad.ctx.moveTo(last[0],last[1]); sigPad.ctx.lineTo(p[0],p[1]); sigPad.ctx.stroke();});
+  const up=e=>{if(!sigPad.cur)return;
+    if(sigPad.cur.length===1){const p=sigPad.cur[0];
+      sigPad.ctx.beginPath(); sigPad.ctx.moveTo(p[0],p[1]); sigPad.ctx.lineTo(p[0]+0.5,p[1]); sigPad.ctx.stroke();
+      sigPad.cur.push([p[0]+0.5,p[1]]);}
+    sigPad.paths.push(sigPad.cur); sigPad.cur=null;};
+  cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+  window.addEventListener('pointerup',()=>up());
+  window.addEventListener('blur',()=>up());
+  $('#sigClear').onclick=()=>{sigPad.paths=[]; sigPad.cur=null;
+    sigPad.ctx.clearRect(0,0,sigPad.w,sigPad.h);};
+  $('#sigCancel').onclick=sigClose;
+  $('#sigSave').onclick=()=>{
+    if(!sigPad.paths.length){alert('Bitte erst unterschreiben.');return;}
+    if(sigPad.needName&&!$('#sigName').value.trim()){alert('Bitte den Namen des Abholers eintragen.');return;}
+    const sig={w:sigPad.w,h:sigPad.h,paths:sigPad.paths};
+    sigPad.onSave({sig,name:$('#sigName').value.trim(),von:$('#sigVon').value.trim()});
+    sigClose();};
+})();
+
+/* ============ Post ============ */
+let editPostId=null;
+$('#postForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const f=e.target;
+  const data={firma:f.firma.value.trim(),name:f.name.value.trim(),
+    anzahl:f.anzahl.value.trim(),von:f.von.value.trim()};
+  if(editPostId){
+    const en=entries.find(x=>x.id===editPostId);
+    Object.assign(en,data);
+    saveEntry(en).then(()=>{endPostEdit(); afterChange();});
+    return;}
+  sigOpen({title:'Unterschrift Abholer — '+data.firma, needName:false, onSave:({sig})=>{
+    const en={id:uid(),type:'post',ts:Date.now(),...data,sig};
+    addToList(meta.firmen,data.firma); addToList(meta.mitarbeiter,data.von);
+    saveEntry(en).then(saveMeta).then(()=>{$('#postForm').reset(); afterChange();});
+  }});
+});
+$('#postCancelEdit').onclick=()=>endPostEdit();
+function startPostEdit(en){editPostId=en.id;
+  const f=$('#postForm'); f.firma.value=en.firma; f.name.value=en.name;
+  f.anzahl.value=en.anzahl; f.von.value=en.von||'';
+  $('#postFormTitle').textContent='Eintrag bearbeiten';
+  $('#postSubmitBtn').textContent='Aktualisieren';
+  $('#postCancelEdit').style.display='inline-block';
+  window.scrollTo({top:0,behavior:'smooth'});}
+function endPostEdit(){editPostId=null; $('#postForm').reset();
+  $('#postFormTitle').textContent='Neue Abholung erfassen';
+  $('#postSubmitBtn').textContent='Unterschreiben & speichern';
+  $('#postCancelEdit').style.display='none';}
+
+function renderPost(){
+  const q=$('#postSearch').value.trim().toLowerCase();
+  const m=$('#postMonth').value;
+  let items=[
+    ...entries.filter(e=>e.type==='post').map(e=>(
+      {en:e, ts:e.ts, firma:e.firma, name:e.name, anzahl:e.anzahl, von:e.von, sig:e.sig, paket:false})),
+    ...entries.filter(e=>e.type==='paket'&&e.status==='abgeholt').map(e=>(
+      {en:e, ts:e.statusTs||e.ts, firma:e.empfaenger, name:e.abholer,
+       anzahl:'Paket'+(e.anzahl>1?' ×'+e.anzahl:''), von:e.von, sig:e.sig, paket:true}))
+  ];
+  if(m)items=items.filter(x=>monthKey(x.ts)===m);
+  if(q)items=items.filter(x=>[x.firma,x.name,x.anzahl,x.von,fmtDate(x.ts)].join(' ').toLowerCase().includes(q));
+  items.sort((a,b)=>b.ts-a.ts);
+  $('#postList').innerHTML=items.length?items.map(x=>`
+    <div class="entry ${x.paket?'st-abgeholt':'st-post'}" data-id="${x.en.id}">
+      <div class="info">
+        <div class="who">${esc(x.firma)}${x.paket?' <span class="qty">Paket</span>':''}</div>
+        <div class="meta-line">${fmtDT(x.ts)} · ${esc(x.name)} · ${esc(x.anzahl)}</div>
+      </div>
+      ${sigSvg(x.sig)}
+      <span class="chev">›</span>
+    </div>`).join('')
+  :'<div class="empty">Keine Einträge'+(q||m?' für diesen Filter':'')+'.</div>';
+  return items;}
+function postAction(en,act){
+  if(act==='edit'){closeDetail(); startPostEdit(en);}
+  else if(act==='del'&&confirm(`Eintrag „${en.firma}" vom ${fmtDate(en.ts)} wirklich löschen?`)){
+    closeDetail(); removeEntry(en.id).then(afterChange);}}
+$('#postList').addEventListener('click',e=>{
+  const card=e.target.closest('.entry'); if(!card)return;
+  const en=entries.find(x=>x.id===card.dataset.id); if(!en)return;
+  const actEl=e.target.closest('[data-act]');
+  if(actEl)postAction(en,actEl.dataset.act); else openDetail(en);});
+
+/* ============ Pakete ============ */
+let editPaketId=null, statusFilter='liegt';
+$('#paketForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const f=e.target;
+  const data={empfaenger:f.empfaenger.value.trim(),absender:f.absender.value.trim(),
+    anzahl:Math.max(1,parseInt(f.anzahl.value)||1),
+    gewicht:f.gewicht.value?parseFloat(f.gewicht.value):null,
+    notiz:f.notiz.value.trim()};
+  let foto=null;
+  if(f.foto.files[0]){
+    try{foto=await compressImage(f.foto.files[0]);}
+    catch(_){alert('Foto konnte nicht verarbeitet werden — Eintrag wird ohne Foto gespeichert.');}}
+  if(editPaketId){
+    const en=entries.find(x=>x.id===editPaketId);
+    Object.assign(en,data); if(foto)en.foto=foto;
+    await saveEntry(en); endPaketEdit(); afterChange(); return;}
+  const en={id:uid(),type:'paket',ts:Date.now(),...data,foto,
+    status:'liegt',statusTs:null,abholer:'',von:'',sig:null};
+  addToList(meta.empfaenger,data.empfaenger);
+  await saveEntry(en); await saveMeta();
+  f.reset(); afterChange();});
+$('#paketCancelEdit').onclick=()=>endPaketEdit();
+function startPaketEdit(en){editPaketId=en.id;
+  const f=$('#paketForm'); f.empfaenger.value=en.empfaenger; f.absender.value=en.absender||'';
+  f.anzahl.value=en.anzahl||1; f.gewicht.value=en.gewicht??''; f.notiz.value=en.notiz||'';
+  $('#paketFormTitle').textContent='Paket-Eintrag bearbeiten';
+  $('#paketSubmitBtn').textContent='Aktualisieren';
+  $('#paketCancelEdit').style.display='inline-block';
+  window.scrollTo({top:0,behavior:'smooth'});}
+function endPaketEdit(){editPaketId=null; $('#paketForm').reset();
+  $('#paketFormTitle').textContent='Neuer Paket-Eingang';
+  $('#paketSubmitBtn').textContent='Eingang speichern';
+  $('#paketCancelEdit').style.display='none';}
+
+const statusLabel={liegt:'Liegt hier',abgeholt:'Abgeholt',verschickt:'Verschickt',entsorgt:'Entsorgt'};
+function renderPakete(){
+  const q=$('#paketSearch').value.trim().toLowerCase();
+  const m=$('#paketMonth').value;
+  const all=entries.filter(e=>e.type==='paket');
+  document.querySelectorAll('#statusChips button').forEach(b=>{
+    const s=b.dataset.status;
+    const n=s==='alle'?all.length:all.filter(e=>e.status===s).length;
+    b.textContent=(s==='alle'?'Alle':statusLabel[s])+' ('+n+')';
+    b.classList.toggle('on',s===statusFilter);});
+  let list=all;
+  if(statusFilter!=='alle')list=list.filter(e=>e.status===statusFilter);
+  if(m)list=list.filter(e=>monthKey(e.ts)===m);
+  if(q)list=list.filter(e=>[e.empfaenger,e.absender,e.notiz,e.abholer,fmtDate(e.ts)].join(' ').toLowerCase().includes(q));
+  list.sort((a,b)=>b.ts-a.ts);
+  $('#paketList').innerHTML=list.length?list.map(e=>`
+    <div class="entry st-${e.status}" data-id="${e.id}">
+      ${e.foto?`<img class="thumb" src="${e.foto}" data-act="foto" alt="Paketfoto">`:''}
+      <div class="info">
+        <div class="who">${esc(e.empfaenger)}${e.anzahl>1?`<span class="qty">×${e.anzahl}</span>`:''}${e.notiz?' <span class="note-ico" title="Notiz vorhanden">📝</span>':''}</div>
+        <div class="meta-line">Eingang ${fmtDate(e.ts)}${e.absender?' · von '+esc(e.absender):''}${e.status!=='liegt'&&e.statusTs?' · '+statusLabel[e.status]+' '+fmtDate(e.statusTs):''}</div>
+      </div>
+      <span class="badge ${e.status}">${statusLabel[e.status]}</span>
+      ${e.status==='liegt'?'<button class="btn small primary" data-act="abholen">✍️ Abholung</button>':''}
+      <span class="chev">›</span>
+    </div>`).join('')
+  :'<div class="empty">Keine Einträge'+(q||m||statusFilter!=='alle'?' für diesen Filter':'')+'.</div>';
+  return list;}
+$('#statusChips').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b)return;
+  statusFilter=b.dataset.status; renderPakete();});
+function paketAction(en,act){
+  if(act==='foto'){$('#lightbox img').src=en.foto; $('#lightbox').classList.add('open'); return;}
+  if(act==='edit'){closeDetail(); startPaketEdit(en);}
+  else if(act==='del'&&confirm(`Paket-Eintrag „${en.empfaenger}" vom ${fmtDate(en.ts)} wirklich löschen?`)){
+    closeDetail(); removeEntry(en.id).then(afterChange);}
+  else if(act==='abholen'){closeDetail();
+    sigOpen({title:'Abholung — '+en.empfaenger, needName:true, onSave:({sig,name,von})=>{
+      en.status='abgeholt'; en.statusTs=Date.now(); en.abholer=name; en.von=von; en.sig=sig;
+      addToList(meta.mitarbeiter,von);
+      saveEntry(en).then(saveMeta).then(afterChange);}});}
+  else if(act==='verschickt'||act==='entsorgt'){
+    if(confirm(`Paket „${en.empfaenger}" als „${statusLabel[act]}" markieren?`)){
+      closeDetail(); en.status=act; en.statusTs=Date.now(); saveEntry(en).then(afterChange);}}
+  else if(act==='reset'&&confirm('Status zurück auf „Liegt hier" setzen? Abhol-Daten werden entfernt.')){
+    closeDetail(); en.status='liegt'; en.statusTs=null; en.abholer=''; en.von=''; en.sig=null;
+    saveEntry(en).then(afterChange);}}
+$('#paketList').addEventListener('click',e=>{
+  const card=e.target.closest('.entry'); if(!card)return;
+  const en=entries.find(x=>x.id===card.dataset.id); if(!en)return;
+  const actEl=e.target.closest('[data-act]');
+  if(actEl)paketAction(en,actEl.dataset.act); else openDetail(en);});
+$('#lightbox').onclick=()=>$('#lightbox').classList.remove('open');
+
+/* ============ Detail-Ansicht ============ */
+function openDetail(en){
+  const isPost=en.type==='post';
+  const rows=[];
+  const add=(k,v)=>{if(v)rows.push(`<dt>${k}</dt><dd>${v}</dd>`);};
+  if(isPost){
+    add('Datum',fmtDT(en.ts));
+    add('Firma',esc(en.firma));
+    add('Name Abholer',esc(en.name));
+    add('Anzahl / Art',esc(en.anzahl));
+    add('Ausgegeben von',esc(en.von));
+  }else{
+    add('Eingegangen',fmtDT(en.ts));
+    add('Empfänger',esc(en.empfaenger));
+    add('Anzahl','×'+(en.anzahl||1));
+    add('Absender',esc(en.absender));
+    add('Gewicht',en.gewicht!=null?en.gewicht.toLocaleString('de-DE')+' kg':'');
+    add('Notiz',esc(en.notiz));
+    add('Status',statusLabel[en.status]+(en.statusTs?' am '+fmtDT(en.statusTs):''));
+    add('Abholer',esc(en.abholer));
+    add('Ausgegeben von',esc(en.von));
+  }
+  const actions=isPost
+    ?`<button class="btn small" data-act="edit">Bearbeiten</button>
+      <button class="btn small dangerous" data-act="del">Löschen</button>`
+    :(en.status==='liegt'
+      ?`<button class="btn small primary" data-act="abholen">✍️ Abholung</button>
+        <button class="btn small" data-act="verschickt">Verschickt</button>
+        <button class="btn small" data-act="entsorgt">Entsorgt</button>
+        <button class="btn small" data-act="edit">Bearbeiten</button>
+        <button class="btn small dangerous" data-act="del">Löschen</button>`
+      :`<button class="btn small" data-act="reset">Status zurücksetzen</button>
+        <button class="btn small" data-act="edit">Bearbeiten</button>
+        <button class="btn small dangerous" data-act="del">Löschen</button>`);
+  $('#detailBody').innerHTML=`
+    <div class="detail-head">
+      <h3>${isPost?esc(en.firma):esc(en.empfaenger)}</h3>
+      ${isPost?'':`<span class="badge ${en.status}">${statusLabel[en.status]}</span>`}
+    </div>
+    <dl class="detail-grid">${rows.join('')}</dl>
+    ${en.foto?`<div class="detail-label">Foto</div><div class="detail-photo"><img src="${en.foto}" data-act="foto" alt="Paketfoto"></div>`:''}
+    ${en.sig?`<div class="detail-label">Unterschrift</div>${sigSvg(en.sig,'sigbig')}`:''}
+    <div class="form-actions">${actions}<span style="flex:1"></span>
+      <button class="btn small" data-act="close">Schließen</button></div>`;
+  $('#detailOverlay').dataset.id=en.id;
+  $('#detailOverlay').classList.add('open');}
+function closeDetail(){$('#detailOverlay').classList.remove('open');}
+$('#detailOverlay').addEventListener('click',e=>{
+  if(e.target.id==='detailOverlay'){closeDetail(); return;}
+  const actEl=e.target.closest('[data-act]'); if(!actEl)return;
+  const act=actEl.dataset.act;
+  if(act==='close'){closeDetail(); return;}
+  const en=entries.find(x=>x.id===$('#detailOverlay').dataset.id); if(!en)return;
+  if(en.type==='post')postAction(en,act); else paketAction(en,act);});
+
+/* ============ Drucken / PDF ============ */
+function doPrint(type){
+  const isPost=type==='post';
+  const list=isPost?renderPost():renderPakete();
+  const m=(isPost?$('#postMonth'):$('#paketMonth')).value;
+  const q=(isPost?$('#postSearch'):$('#paketSearch')).value.trim();
+  const filt=[m?('Monat '+m):null,q?('Suche „'+q+'"'):null,
+    (!isPost&&statusFilter!=='alle')?('Status '+statusLabel[statusFilter]):null].filter(Boolean).join(' · ')||'alle Einträge';
+  const rows=isPost
+    ?list.map(e=>`<tr><td>${fmtDT(e.ts)}</td><td>${esc(e.firma)}</td><td>${esc(e.name)}</td>
+       <td>${esc(e.anzahl)}</td><td>${esc(e.von)}</td><td>${sigSvg(e.sig,'')}</td></tr>`).join('')
+    :list.map(e=>`<tr><td>${fmtDT(e.ts)}</td><td>${esc(e.empfaenger)}${e.anzahl>1?' ×'+e.anzahl:''}</td>
+       <td>${esc(e.absender)}</td><td>${e.gewicht!=null?e.gewicht.toLocaleString('de-DE'):''}</td>
+       <td>${statusLabel[e.status]}${e.statusTs?' '+fmtDate(e.statusTs):''}</td>
+       <td>${esc(e.abholer)}</td><td>${sigSvg(e.sig,'')}</td><td>${esc(e.notiz)}</td></tr>`).join('');
+  $('#printArea').innerHTML=`
+    <h1>${isPost?'Abholungen (Post / Pakete)':'Paket-Eingangsliste'}</h1>
+    <div class="pmeta">Filter: ${esc(filt)} · ${list.length} Einträge · erstellt am ${fmtDT(Date.now())}</div>
+    <table><thead>${isPost
+      ?'<tr><th>Datum</th><th>Firma</th><th>Name Abholer</th><th>Anzahl/Art</th><th>Ausg. von</th><th>Unterschrift</th></tr>'
+      :'<tr><th>Eingang</th><th>Empfänger</th><th>Absender</th><th>kg</th><th>Status</th><th>Abholer</th><th>Unterschrift</th><th>Notiz</th></tr>'}
+    </thead><tbody>${rows}</tbody></table>`;
+  window.print();}
+$('#postPrint').onclick=()=>doPrint('post');
+$('#paketPrint').onclick=()=>doPrint('paket');
+
+/* ============ Backup ============ */
+function doExport(){
+  const blob=new Blob([JSON.stringify({app:'empfangsbuch',version:1,exported:new Date().toISOString(),entries,meta},null,1)],
+    {type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='empfangsbuch-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  meta.lastBackup=Date.now(); saveMeta(); refreshAdmin(); updateBanner();}
+$('#exportBtn').onclick=doExport;
+$('#bannerBackupBtn').onclick=doExport;
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').addEventListener('change',e=>{
+  const file=e.target.files[0]; if(!file)return;
+  const rd=new FileReader();
+  rd.onload=async()=>{
+    try{
+      const d=JSON.parse(rd.result);
+      if(d.app!=='empfangsbuch'||!Array.isArray(d.entries))throw new Error('Format');
+      if(!confirm(`Backup einlesen?\nDatei: ${d.entries.length} Einträge (Stand ${d.exported?d.exported.slice(0,10):'unbekannt'}) · auf diesem Gerät: ${entries.length} Einträge.\nGleiche Einträge werden auf den neueren Stand gebracht, alles andere bleibt erhalten.`))return;
+      await applyImport(d);
+    }catch(_){alert('Diese Datei ist kein gültiges Empfangsbuch-Backup.');}
+    e.target.value='';};
+  rd.readAsText(file);});
+async function applyImport(d){
+  const res=await mergeAll(d.entries);
+  ['firmen','empfaenger','mitarbeiter'].forEach(k=>((d.meta||{})[k]||[]).forEach(v=>addToList(meta[k],v)));
+  await saveMeta();
+  afterChange(); refreshAdmin();
+  alert(`Import abgeschlossen — ${res.added} neu übernommen, ${res.updated} aktualisiert, ${res.same} bereits aktuell.\nEigene zusätzliche Einträge bleiben erhalten.`);}
+
+function updateBanner(){
+  const overdue=entries.length>0&&(Date.now()-(meta.lastBackup||0))>7*24*3600*1000;
+  $('#backupBanner').style.display=overdue?'flex':'none';}
+
+/* ============ Verwaltung ============ */
+async function refreshAdmin(){
+  $('#backupInfo').innerHTML=meta.lastBackup
+    ?`Letztes Backup: <b>${fmtDT(meta.lastBackup)}</b>. Die Datei landet im Download-Ordner bzw. in der Dateien-App — von dort in iCloud Drive ablegen.`
+    :'Noch <b>kein Backup</b> erstellt. Das JSON enthält alle Einträge samt Unterschriften und Fotos.';
+  $('#stFirmen').value=meta.firmen.join('\n');
+  $('#stEmpfaenger').value=meta.empfaenger.join('\n');
+  $('#stMitarbeiter').value=meta.mitarbeiter.join('\n');
+  const nPost=entries.filter(e=>e.type==='post').length;
+  const nPaket=entries.filter(e=>e.type==='paket').length;
+  let est='';
+  try{if(navigator.storage&&navigator.storage.estimate){
+    const s=await navigator.storage.estimate();
+    est=` · belegt ca. ${(s.usage/1048576).toFixed(1)} MB von ${(s.quota/1048576).toFixed(0)} MB`;}}catch(_){}
+  let persisted='';
+  try{if(navigator.storage&&navigator.storage.persisted)
+    persisted=(await navigator.storage.persisted())?' · dauerhafter Speicher: zugesagt':' · dauerhafter Speicher: nicht zugesagt';}catch(_){}
+  $('#storageInfo').innerHTML=
+    `Speichermodus: <b>${storageMode==='idb'?'IndexedDB (empfohlen)':'⚠️ localStorage-Fallback — begrenzt auf ~5 MB, für Fotos ungeeignet. Am iPad als installierte Web-App nutzen.'}</b>`+
+    `<br>${nPost} Post-Einträge · ${nPaket} Paket-Einträge${est}${persisted}`+
+    `<br>Alle Daten liegen nur auf diesem Gerät. Regelmäßige Backups sind Pflicht.`;}
+async function wipeAll(){
+  const hasData=entries.length||meta.firmen.length||meta.empfaenger.length||meta.mitarbeiter.length;
+  if(!hasData){alert('Die App ist bereits leer.');return;}
+  if(!confirm(`ALLE Daten auf diesem Gerät löschen?\n${entries.length} Einträge plus Stammdaten werden entfernt.\nFalls du sie noch brauchst, vorher „Backup exportieren".`))return;
+  if(!confirm('Wirklich sicher? Ohne Backup lässt sich das nicht rückgängig machen.'))return;
+  entries=[]; meta=freshMeta();
+  if(storageMode==='idb'){await idbClear('entries'); await idbPut('meta',meta,'meta');}
+  else lsSave();
+  endPostEdit(); endPaketEdit(); closeDetail();
+  afterChange(); refreshAdmin();
+  alert('Alles gelöscht — die App ist wieder im Auslieferungszustand.');}
+$('#wipeBtn').onclick=wipeAll;
+$('#stSave').onclick=()=>{
+  const parse=t=>[...new Set(t.split('\n').map(s=>s.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+  meta.firmen=parse($('#stFirmen').value);
+  meta.empfaenger=parse($('#stEmpfaenger').value);
+  meta.mitarbeiter=parse($('#stMitarbeiter').value);
+  saveMeta().then(()=>{buildDatalists(); alert('Stammdaten gespeichert.');});};
+
+/* ============ Tabs & Init ============ */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('section.view').forEach(v=>v.classList.remove('active'));
+  $('#view-'+b.dataset.tab).classList.add('active');
+  if(b.dataset.tab==='admin')refreshAdmin();});
+['postSearch','postMonth','paketSearch','paketMonth'].forEach(id=>
+  $('#'+id).addEventListener('input',()=>{renderPost(); renderPakete();}));
+function afterChange(){renderPost(); renderPakete(); buildDatalists(); updateBanner();}
+initStorage().then(()=>{afterChange(); refreshAdmin();});
+if('serviceWorker' in navigator && location.protocol==='https:')
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
